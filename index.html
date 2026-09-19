@@ -1,0 +1,636 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FoodFeedback — анонимная оценка питания в столовой</title>
+<style>
+  :root{
+    --bg:#f4f6f8; --card:#ffffff; --ink:#1f2937; --muted:#6b7280;
+    --brand:#16a34a; --brand-dark:#15803d; --accent:#2563eb; --danger:#dc2626;
+    --warn:#d97706; --border:#e5e7eb;
+  }
+  *{box-sizing:border-box}
+  button,.stars span{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+  body{margin:0;font-family:'Segoe UI',system-ui,-apple-system,Roboto,Arial,sans-serif;
+       background:var(--bg);color:var(--ink);line-height:1.5}
+  .wrap{max-width:1060px;margin:0 auto;padding:20px}
+  header{background:linear-gradient(135deg,#15803d,#16a34a);color:#fff;padding:22px 20px;border-radius:14px;margin-bottom:18px}
+  header h1{margin:0;font-size:26px}
+  header p{margin:6px 0 14px;opacity:.92}
+  .tabs{display:flex;gap:10px;flex-wrap:wrap}
+  .tabs button{border:1px solid rgba(255,255,255,.55);background:rgba(255,255,255,.12);color:#fff;
+    padding:9px 16px;border-radius:999px;cursor:pointer;font-size:14px;transition:.15s}
+  .tabs button.active{background:#fff;color:var(--brand-dark);font-weight:600;border-color:#fff}
+  .card{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:20px;margin-bottom:16px;box-shadow:0 1px 2px rgba(0,0,0,.04)}
+  h2{margin:0 0 6px;font-size:20px}
+  h3{margin:18px 0 8px;font-size:16px}
+  .muted{color:var(--muted);font-size:14px}
+  .step{display:inline-block;background:var(--brand);color:#fff;border-radius:8px;padding:2px 9px;font-size:12px;font-weight:700;margin-right:6px}
+  label{display:block;font-weight:600;font-size:14px;margin:12px 0 6px}
+  input[type=text],input[type=number],select,textarea{width:100%;padding:10px 12px;border:1px solid var(--border);
+    border-radius:10px;font-size:15px;font-family:inherit;background:#fff}
+  textarea{min-height:80px;resize:vertical}
+  .row{display:flex;gap:12px;align-items:flex-start;flex-wrap:wrap}
+  .row>div{flex:1;min-width:220px}
+  .stars{display:flex;gap:4px;font-size:30px;user-select:none}
+  .stars span{cursor:pointer;color:#d1d5db;transition:transform .08s;display:inline-flex;align-items:center;justify-content:center;min-width:46px;min-height:46px}
+  .stars span.on{color:#f59e0b}
+  .stars span:hover{transform:scale(1.15)}
+  .btn{border:none;border-radius:10px;padding:11px 20px;font-size:15px;font-weight:600;cursor:pointer;transition:.15s}
+  .btn.primary{background:var(--brand);color:#fff}
+  .btn.primary:hover{background:var(--brand-dark)}
+  .btn.secondary{background:#eef2ff;color:var(--accent)}
+  .btn.ghost{background:#fff;border:1px solid var(--border);color:var(--ink)}
+  .btn.small{padding:6px 12px;font-size:13px}
+  .honeypot{position:absolute;left:-9999px;opacity:0;height:0;overflow:hidden}
+  .result{border-radius:10px;padding:12px 14px;margin-top:14px;font-size:14px;display:none}
+  .result.ok{background:#ecfdf5;border:1px solid #a7f3d0;color:#065f46;display:block}
+  .result.err{background:#fef2f2;border:1px solid #fecaca;color:#991b1b;display:block}
+  .result.warn{background:#fffbeb;border:1px solid #fde68a;color:#92400e;display:block}
+  .metric{background:#f8fafc;border:1px solid var(--border);border-radius:12px;padding:14px;text-align:center;flex:1;min-width:130px}
+  .metric .num{font-size:26px;font-weight:800;color:var(--brand-dark)}
+  .metric .lbl{font-size:12px;color:var(--muted);margin-top:2px}
+  .metrics{display:flex;gap:12px;flex-wrap:wrap;margin:12px 0}
+  .grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px;margin-top:10px}
+  .chartbox{border:1px solid var(--border);border-radius:12px;padding:14px;background:#fafafa}
+  .chartbox h4{margin:0 0 8px;font-size:14px}
+  svg text{font-family:inherit;font-size:11px;fill:#374151}
+  table{width:100%;border-collapse:collapse;font-size:14px;margin-top:8px}
+  th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--border)}
+  th{color:var(--muted);font-weight:600;font-size:12px;text-transform:uppercase}
+  .badge{display:inline-block;border-radius:999px;padding:1px 9px;font-size:11px;font-weight:700}
+  .badge.ok{background:#dcfce7;color:#166534}
+  .badge.flag{background:#fee2e2;color:#991b1b}
+  .badge.queue{background:#fef3c7;color:#92400e}
+  .starsmini{color:#f59e0b;letter-spacing:1px}
+  ul.tight{margin:6px 0;padding-left:20px}
+  ul.tight li{margin:4px 0}
+  .code{font-family:Consolas,monospace;background:#f1f5f9;border-radius:6px;padding:1px 6px;font-size:13px}
+  .note{background:#eff6ff;border-left:4px solid var(--accent);border-radius:8px;padding:10px 14px;font-size:13.5px;margin:10px 0}
+  .warnbox{background:#fff7ed;border-left:4px solid var(--warn);border-radius:8px;padding:10px 14px;font-size:13.5px;margin:10px 0}
+</style>
+</head>
+<body>
+<noscript>
+  <div style="background:#fde68a;color:#92400e;padding:12px 16px;text-align:center;font-size:14px">⚠️ JavaScript отключён или файл открыт в предпросмотре. Откройте index.html в браузере Chrome или Safari.</div>
+</noscript>
+<div id="jsWarning" style="background:#fde68a;color:#92400e;padding:12px 16px;text-align:center;font-size:14px">⚠️ JavaScript не выполняется — файл открыт в предпросмотре. Скачайте файл и откройте его в браузере Chrome или Safari.</div>
+<div class="wrap">
+
+  <header>
+    <h1>🍽 FoodFeedback</h1>
+    <p>Анонимная система сбора обратной связи о качестве питания в столовой · прототип</p>
+    <div class="tabs">
+      <button id="tabStudent" class="active" onclick="switchTab('student')">👤 Студент · форма отзыва</button>
+      <button id="tabAdmin" onclick="switchTab('admin')">📊 Администрация · дашборд</button>
+    </div>
+  </header>
+
+  <!-- ==================== СТУДЕНТ ==================== -->
+  <section id="studentView">
+    <div class="card">
+      <h2>Оставьте честный отзыв</h2>
+      <p class="muted">Вы полностью анонимны. Мы не сохраняем имя, группу, e-mail или номер телефона — только обезличенную оценку.</p>
+
+      <h3><span class="step">1</span>Подтверждение, что вы реальный посетитель</h3>
+      <p class="muted">Чтобы голосовали только настоящие посетители, а не боты, подтвердите визит одним из двух способов. Сам номер чека нигде не сохраняется.</p>
+      <div class="row">
+        <div>
+          <label for="receiptCode">Последние 4 цифры номера заказа из чека</label>
+          <input type="text" id="receiptCode" maxlength="4" inputmode="numeric" placeholder="Например: 4821" autocomplete="off">
+        </div>
+        <div>
+          <label>Или QR-код на подносе</label>
+          <button class="btn secondary" onclick="simulateQr()">📷 Сканировать QR-код (симуляция)</button>
+          <div class="muted" id="qrInfo" style="margin-top:6px"></div>
+        </div>
+      </div>
+
+      <h3><span class="step">2</span>Ваша оценка</h3>
+      <div class="row">
+        <div>
+          <label for="category">Что оцениваете?</label>
+          <select id="category" onchange="updateSubs()">
+            <option value="food">Еда</option>
+            <option value="clean">Чистота</option>
+            <option value="service">Сервис</option>
+            <option value="price">Цена</option>
+            <option value="other">Другое</option>
+          </select>
+        </div>
+        <div>
+          <label for="sub">Уточнение (необязательно)</label>
+          <select id="sub">
+            <option value="">— не выбрано —</option>
+            <option>Качество блюд</option>
+            <option>Разнообразие меню</option>
+            <option>Температура блюд</option>
+            <option>Размер порции</option>
+          </select>
+        </div>
+      </div>
+
+      <label>Оценка</label>
+      <div class="stars" id="stars">
+        <span data-v="1" onclick="setRating(1)">★</span>
+        <span data-v="2" onclick="setRating(2)">★</span>
+        <span data-v="3" onclick="setRating(3)">★</span>
+        <span data-v="4" onclick="setRating(4)">★</span>
+        <span data-v="5" onclick="setRating(5)">★</span>
+      </div>
+      <div class="muted" id="ratingLabel">Выберите оценку</div>
+
+      <label for="comment">Комментарий (необязательно)</label>
+      <textarea id="comment" placeholder="Что понравилось или что нужно улучшить. Не указывайте личные данные."></textarea>
+
+      <!-- Ловушка для ботов: человек этого не видит и не заполняет -->
+      <div class="honeypot" aria-hidden="true">
+        <label>Не заполняйте это поле</label>
+        <input type="text" id="website" tabindex="-1" autocomplete="off">
+      </div>
+
+      <div style="margin-top:16px">
+        <button class="btn primary" onclick="submitFeedback()">Отправить анонимно</button>
+      </div>
+      <div class="result" id="studentResult"></div>
+    </div>
+
+    <div class="card">
+      <h3>Как обеспечивается ваша анонимность</h3>
+      <ul class="tight">
+        <li><b>Не собираем</b> имя, группу, e-mail, телефон и IP-адрес в открытом виде.</li>
+        <li>Номер чека <b>не сохраняется</b> — сохраняется только его криптографический отпечаток (SHA-256 с «солью»), по которому невозможно восстановить номер.</li>
+        <li>Комментарий <b>автоматически очищается</b> от e-mail и телефонов.</li>
+        <li>Администрации доступна только <b>агрегированная статистика</b> по дням и категориям.</li>
+      </ul>
+      <h3>Как это защищено от накрутки</h3>
+      <ul class="tight">
+        <li>Один отзыв на один чек / один QR-код — <b>повторная подача отклоняется</b>.</li>
+        <li>Проверка на <b>слишком быструю отправку</b> (боты отправляют мгновенно).</li>
+        <li><b>Ловушка для ботов</b> (скрытое поле) и лимит отзывов с одного устройства.</li>
+        <li>Подозрительные всплески и сомнительные комментарии попадают в <b>очередь модерации</b>.</li>
+      </ul>
+    </div>
+  </section>
+
+  <!-- ==================== АДМИНИСТРАЦИЯ ==================== -->
+  <section id="adminView" hidden>
+    <div class="card">
+      <h2>Дашборд администрации столовой</h2>
+      <p class="muted">Агрегированные данные без персональной информации посетителей. Управление прототипом: можно наполнить демо-данными или очистить.</p>
+      <div style="margin-top:10px">
+        <button class="btn secondary" onclick="seedDemo()">Заполнить демо-данными</button>
+        <button class="btn ghost" onclick="clearAll()">Очистить данные</button>
+      </div>
+
+      <div class="metrics" id="metrics"></div>
+
+      <div class="grid2">
+        <div class="chartbox"><h4>Распределение оценок (1–5)</h4><div id="chartRating"></div></div>
+        <div class="chartbox"><h4>Средняя оценка по категориям</h4><div id="chartCat"></div></div>
+      </div>
+      <div class="chartbox" style="margin-top:16px"><h4>Отзывы за последние 7 дней</h4><div id="chartTrend"></div></div>
+
+      <h3>Очередь модерации (подозрительные отзывы)</h3>
+      <div id="moderation" class="muted">Подозрительных отзывов нет.</div>
+
+      <h3>Последние отзывы (обезличенные)</h3>
+      <div style="overflow-x:auto"><table id="recentTable"></table></div>
+    </div>
+
+    <div class="card">
+      <h3>Алгоритм анонимизации и защита от накрутки — кратко</h3>
+      <ul class="tight">
+        <li><b>Верификация</b>: посетитель вводит последние 4 цифры чека или сканирует QR на подносе.</li>
+        <li><b>Анонимизация</b>: <span class="code">отпечаток = SHA-256(номерЧека + соль)</span>. Сохраняется только отпечаток — номер чека восстановить нельзя.</li>
+        <li><b>Антидубль</b>: отпечаток уникален → второй отзыв с тем же чеком отклоняется.</li>
+        <li><b>Антибот</b>: скрытое поле-ловушка, минимальное время заполнения, лимит на устройство, детектор всплесков.</li>
+      </ul>
+    </div>
+  </section>
+
+</div>
+
+<script>
+"use strict";
+/* скрываем предупреждение, если JS работает */
+document.getElementById("jsWarning").style.display = "none";
+/* =========================================================
+   FoodFeedback — прототип (без сервера, данные в localStorage)
+   ========================================================= */
+
+const STORE_KEY = "foodfeedback_votes_v1";
+const SALT = "foodfeedback-demo-salt-2026"; // в проде: секретная соль на сервере + суточная ротация
+const MIN_FILL_MS = 1500;       // минимум времени на заполнение (антибот)
+const BURST_WINDOW_MS = 60000;  // окно детекции всплеска
+const BURST_THRESHOLD = 3;      // >=3 отзыва за минуту = всплеск
+const SESSION_LIMIT = 8;        // максимум отзывов с одного устройства за сессию
+
+let rating = 0;
+let qrToken = "";
+const pageReadyTs = Date.now();
+let votes = loadVotes();
+
+/* ---------- компактный SHA-256 (только ASCII-вход) ---------- */
+function sha256(ascii){
+  function rightRotate(v,a){return (v>>>a)|(v<<(32-a));}
+  const maxWord = Math.pow(2,32);
+  let result = "";
+  const words = [];
+  const asciiBitLength = ascii.length*8;
+  let hash = sha256.h = sha256.h || [];
+  let k = sha256.k = sha256.k || [];
+  let primeCounter = k.length;
+  const isComposite = {};
+  for(let candidate=2; primeCounter<64; candidate++){
+    if(!isComposite[candidate]){
+      for(let i=0;i<313;i+=candidate){ isComposite[i]=candidate; }
+      hash[primeCounter] = (Math.pow(candidate,.5)*maxWord)|0;
+      k[primeCounter++] = (Math.pow(candidate,1/3)*maxWord)|0;
+    }
+  }
+  ascii += "\x80";
+  while(ascii.length%64 - 56) ascii += "\x00";
+  for(let i=0;i<ascii.length;i++){
+    const j = ascii.charCodeAt(i);
+    if(j>>8) return ""; // только ASCII
+    words[i>>2] |= j << ((3-i)%4)*8;
+  }
+  words[words.length] = (asciiBitLength/maxWord)|0;
+  words[words.length] = asciiBitLength;
+  for(let j=0;j<words.length;){
+    const w = words.slice(j, j+=16);
+    const oldHash = hash;
+    hash = hash.slice(0,8);
+    for(let i=0;i<64;i++){
+      const w15 = w[i-15], w2 = w[i-2];
+      const a = hash[0], e = hash[4];
+      const temp1 = hash[7]
+        + (rightRotate(e,6)^rightRotate(e,11)^rightRotate(e,25))
+        + ((e&hash[5])^((~e)&hash[6]))
+        + k[i]
+        + (w[i] = (i<16) ? w[i] : (
+            w[i-16]
+            + (rightRotate(w15,7)^rightRotate(w15,18)^(w15>>>3))
+            + w[i-7]
+            + (rightRotate(w2,17)^rightRotate(w2,19)^(w2>>>10))
+          )|0
+        );
+      const temp2 = (rightRotate(a,2)^rightRotate(a,13)^rightRotate(a,22))
+        + ((a&hash[1])^(a&hash[2])^(hash[1]&hash[2]));
+      hash = [(temp1+temp2)|0].concat(hash);
+      hash[4] = (hash[4]+temp1)|0;
+    }
+    for(let i=0;i<8;i++){ hash[i] = (hash[i]+oldHash[i])|0; }
+  }
+  for(let i=0;i<8;i++){
+    for(let j=3;j+1;j--){
+      const b = (hash[i]>>(j*8))&255;
+      result += ((b<16)?0:"")+b.toString(16);
+    }
+  }
+  return result;
+}
+
+/* самопроверка SHA-256; при сбое — запасной детерминированный хеш */
+const SELF_TEST = sha256("abc");
+const HASH_OK = SELF_TEST === "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad";
+function fingerprint(str){
+  if(HASH_OK) return sha256(str);
+  // FNV-1a 32-bit fallback (в прототипе не должно случиться)
+  let h = 0x811c9dc5;
+  for(let i=0;i<str.length;i++){ h ^= str.charCodeAt(i); h = Math.imul(h, 0x01000193); }
+  return ("00000000"+(h>>>0).toString(16)).slice(-8);
+}
+
+/* ---------- хранилище ---------- */
+function loadVotes(){
+  try{ return JSON.parse(localStorage.getItem(STORE_KEY)) || []; }
+  catch(e){ return []; }
+}
+function saveVotes(){
+  try { localStorage.setItem(STORE_KEY, JSON.stringify(votes)); }
+  catch(e){ /* режим инкогнито или хранилище заблокировано — работаем в памяти */ }
+}
+
+/* ---------- UI: вкладки ---------- */
+function switchTab(t){
+  document.getElementById("studentView").hidden = (t !== "student");
+  document.getElementById("adminView").hidden = (t !== "admin");
+  document.getElementById("tabStudent").classList.toggle("active", t === "student");
+  document.getElementById("tabAdmin").classList.toggle("active", t === "admin");
+  if(t === "admin") renderAdmin();
+}
+
+/* ---------- оценка звёздами ---------- */
+function setRating(v){
+  rating = v;
+  document.querySelectorAll("#stars span").forEach(s => s.classList.toggle("on", +s.dataset.v <= v));
+  const labels = {1:"Ужасно",2:"Плохо",3:"Нормально",4:"Хорошо",5:"Отлично"};
+  document.getElementById("ratingLabel").textContent = v + " из 5 · " + labels[v];
+}
+
+/* ---------- уточнения по категории ---------- */
+const SUBS = {
+  food: ["Качество блюд","Разнообразие меню","Температура блюд","Размер порции"],
+  clean: ["Чистота зала","Чистота посуды","Чистота подносов"],
+  service: ["Скорость обслуживания","Вежливость персонала","Работа кассы"],
+  price: ["Соответствие цены качеству","Доступность цен"],
+  other: ["Общее впечатление","Другое"]
+};
+function updateSubs(){
+  const sel = document.getElementById("sub");
+  const list = SUBS[document.getElementById("category").value] || [];
+  sel.innerHTML = '<option value="">— не выбрано —</option>' + list.map(s=>`<option>${s}</option>`).join("");
+}
+
+/* ---------- симуляция сканирования QR ---------- */
+function simulateQr(){
+  qrToken = "QR-" + Math.random().toString(36).slice(2,8).toUpperCase();
+  document.getElementById("qrInfo").textContent = "✅ QR отсканирован · токен " + qrToken;
+}
+
+/* ---------- очистка комментария от ПДн ---------- */
+function sanitizeComment(text){
+  let t = text.trim();
+  t = t.replace(/[\w.+-]+@[\w-]+\.[\w.-]+/g, "[email скрыт]");
+  t = t.replace(/(\+?\d[\d\s\-()]{9,}\d)/g, "[телефон скрыт]");
+  return t;
+}
+
+/* ---------- отправка отзыва ---------- */
+function submitFeedback(){
+  const res = document.getElementById("studentResult");
+  res.className = "result";
+  res.textContent = "";
+
+  // 1) ловушка для ботов
+  if(document.getElementById("website").value.trim() !== ""){
+    res.className = "result ok";
+    res.textContent = "Спасибо! Ваш отзыв принят.";
+    return; // бот — молча игнорируем
+  }
+
+  // 2) слишком быстро
+  if(Date.now() - pageReadyTs < MIN_FILL_MS){
+    res.className = "result warn";
+    res.textContent = "Вы заполнили форму слишком быстро — похоже на робота. Подождите пару секунд и повторите.";
+    return;
+  }
+
+  // 3) верификация
+  const code = document.getElementById("receiptCode").value.trim().replace(/\D/g,"");
+  let identifier = null, channel = "";
+  if(qrToken){
+    identifier = qrToken; channel = "qr";
+  } else if(code.length === 4){
+    identifier = code; channel = "check";
+  } else {
+    res.className = "result err";
+    res.textContent = "Введите ровно 4 цифры номера заказа из чека или отсканируйте QR-код.";
+    return;
+  }
+
+  // 4) оценка
+  if(!rating){
+    res.className = "result err";
+    res.textContent = "Поставьте оценку (от 1 до 5 звёзд).";
+    return;
+  }
+
+  // 5) лимит на устройство
+  if(votes.length >= SESSION_LIMIT){
+    res.className = "result err";
+    res.textContent = "Достигнут лимит отзывов с этого устройства. Спасибо за участие!";
+    return;
+  }
+
+  // 6) антидубль: хеш идентификатора + соль
+  const fp = fingerprint(identifier + SALT);
+  if(votes.some(v => v.hash === fp)){
+    res.className = "result err";
+    res.textContent = "По этому чеку/QR уже оставлен отзыв. Повторное голосование запрещено (защита от накрутки).";
+    return;
+  }
+
+  // 7) детектор всплеска
+  const now = Date.now();
+  const recent = votes.filter(v => now - v.ts < BURST_WINDOW_MS).length;
+  const burst = recent + 1 >= BURST_THRESHOLD;
+
+  // 8) комментарий
+  const rawComment = document.getElementById("comment").value;
+  const clean = sanitizeComment(rawComment);
+  const suspicious = clean !== rawComment.trim();
+
+  const vote = {
+    id: "v" + now + Math.random().toString(36).slice(2,6),
+    hash: fp,
+    category: document.getElementById("category").value,
+    sub: document.getElementById("sub").value,
+    rating: rating,
+    comment: clean,
+    ts: now,
+    channel: channel,
+    flags: { burst: burst, suspicious: suspicious }
+  };
+  votes.push(vote);
+  saveVotes();
+
+  // сброс формы
+  rating = 0; qrToken = "";
+  document.querySelectorAll("#stars span").forEach(s => s.classList.remove("on"));
+  document.getElementById("ratingLabel").textContent = "Выберите оценку";
+  document.getElementById("receiptCode").value = "";
+  document.getElementById("comment").value = "";
+  document.getElementById("qrInfo").textContent = "";
+
+  res.className = "result ok";
+  res.textContent = "Спасибо! Ваш отзыв сохранён анонимно. Номер чека не хранится — только его необратимый отпечаток.";
+  if(suspicious) res.textContent += " (Комментарий направлен на модерацию.)";
+}
+
+/* =========================================================
+   АДМИНИСТРАТИВНАЯ ЧАСТЬ
+   ========================================================= */
+function catName(c){ return {food:"Еда",clean:"Чистота",service:"Сервис",price:"Цена",other:"Другое"}[c] || c; }
+function starStr(n){ return "★★★★★".slice(0,n) + "☆☆☆☆☆".slice(0,5-n); }
+function ago(ts){
+  const s = Math.floor((Date.now()-ts)/1000);
+  if(s < 60) return "только что";
+  if(s < 3600) return Math.floor(s/60) + " мин назад";
+  if(s < 86400) return Math.floor(s/3600) + " ч назад";
+  return Math.floor(s/86400) + " дн. назад";
+}
+
+function renderAdmin(){
+  const total = votes.length;
+  const today = votes.filter(v => new Date(v.ts).toDateString() === new Date().toDateString()).length;
+  const flagged = votes.filter(v => v.flags.burst || v.flags.suspicious).length;
+  const avg = total ? (votes.reduce((s,v)=>s+v.rating,0)/total).toFixed(1) : "—";
+
+  document.getElementById("metrics").innerHTML =
+    metric(total,"отзывов всего") + metric(avg,"средняя оценка") + metric(today,"сегодня") + metric(flagged,"подозрительных");
+
+  // распределение оценок
+  const dist = [0,0,0,0,0,0];
+  votes.forEach(v => dist[v.rating]++);
+  barChart("chartRating", [1,2,3,4,5].map(r => ({label:r+"★", value:dist[r]})), "шт");
+
+  // по категориям
+  const cats = ["food","clean","service","price","other"];
+  const catData = cats.map(c => {
+    const list = votes.filter(v => v.category === c);
+    const a = list.length ? list.reduce((s,v)=>s+v.rating,0)/list.length : 0;
+    return {label: catName(c), value: +a.toFixed(2)};
+  }).filter(d => d.value > 0);
+  barChart("chartCat", catData, "ср. балл", 5);
+
+  // тренд за 7 дней
+  const days = [];
+  for(let i=6;i>=0;i--){
+    const d = new Date(); d.setDate(d.getDate()-i);
+    const key = d.toDateString();
+    const cnt = votes.filter(v => new Date(v.ts).toDateString() === key).length;
+    const label = d.getDate() + "." + (d.getMonth()+1);
+    days.push({label, value:cnt});
+  }
+  barChart("chartTrend", days, "шт");
+
+  // модерация
+  const queue = votes.filter(v => v.flags.burst || v.flags.suspicious);
+  const modBox = document.getElementById("moderation");
+  if(queue.length === 0){
+    modBox.className = "muted";
+    modBox.innerHTML = "Подозрительных отзывов нет.";
+  } else {
+    modBox.className = "";
+    modBox.innerHTML = queue.map(v => {
+      const reasons = [];
+      if(v.flags.burst) reasons.push("подозрительный всплеск голосов");
+      if(v.flags.suspicious) reasons.push("в комментарии были личные данные");
+      return `<div style="border:1px solid var(--border);border-radius:10px;padding:10px 12px;margin:8px 0">
+        <b>${catName(v.category)}</b> · <span class="starsmini">${starStr(v.rating)}</span> · ${ago(v.ts)}
+        <span class="badge flag">${reasons.join(", ")}</span>
+        <div class="muted">${v.comment ? escapeHtml(v.comment) : "<i>без комментария</i>"}</div>
+        <div style="margin-top:6px">
+          <button class="btn small secondary" onclick="approve('${v.id}')">Одобрить</button>
+          <button class="btn small ghost" onclick="del('${v.id}')">Удалить</button>
+        </div>
+      </div>`;
+    }).join("");
+  }
+
+  // последние отзывы
+  const sorted = [...votes].sort((a,b)=>b.ts-a.ts).slice(0,15);
+  document.getElementById("recentTable").innerHTML =
+    "<tr><th>Категория</th><th>Уточнение</th><th>Оценка</th><th>Когда</th><th>Комментарий</th><th>Статус</th></tr>" +
+    (sorted.length ? sorted.map(v =>
+      `<tr>
+        <td>${catName(v.category)}</td>
+        <td>${v.sub ? escapeHtml(v.sub) : "—"}</td>
+        <td><span class="starsmini">${starStr(v.rating)}</span></td>
+        <td>${ago(v.ts)}</td>
+        <td>${v.comment ? escapeHtml(v.comment) : "—"}</td>
+        <td>${(v.flags.burst||v.flags.suspicious) ? '<span class="badge queue">на модерации</span>' : '<span class="badge ok">ок</span>'}</td>
+      </tr>`).join("")
+    : "<tr><td colspan='6' class='muted'>Отзывов пока нет. Нажмите «Заполнить демо-данными» или оставьте отзыв на вкладке студента.</td></tr>");
+}
+
+function metric(num,lbl){ return `<div class="metric"><div class="num">${num}</div><div class="lbl">${lbl}</div></div>`; }
+
+function escapeHtml(s){ return s.replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])); }
+
+function barChart(id, data, unit, maxVal){
+  const el = document.getElementById(id);
+  if(!data.length){ el.innerHTML = '<div class="muted">Нет данных</div>'; return; }
+  const w = 100, max = maxVal || Math.max(1, ...data.map(d=>d.value));
+  const barH = 120, gap = 8, n = data.length;
+  const bw = Math.min(46, Math.max(10, (w - gap*(n-1))/n));
+  const totalW = Math.max(w, n*(bw+gap));
+  let bars = "";
+  data.forEach((d,i) => {
+    const h = maxVal ? Math.max(3, (d.value/max)*barH) : 3;
+    const x = i*(bw+gap);
+    const y = barH - h;
+    bars += `<rect x="${x}" y="${y}" width="${bw}" height="${h}" rx="3" fill="#16a34a"/>
+             <text x="${x+bw/2}" y="${barH+14}" text-anchor="middle">${d.label}</text>
+             <text x="${x+bw/2}" y="${y-4}" text-anchor="middle">${d.value}</text>`;
+  });
+  el.innerHTML = `<svg viewBox="0 0 ${totalW} ${barH+24}" width="100%" style="max-height:170px">${bars}</svg>`;
+}
+
+/* ---------- демо-данные ---------- */
+function seedDemo(){
+  const cats = ["food","clean","service","price"];
+  const foodSubs = SUBS.food, cleanSubs = SUBS.clean, serviceSubs = SUBS.service, priceSubs = SUBS.price;
+  const comments = [
+    "Всё отлично, спасибо","Суп был холодный","Очень вкусно, добавьте в меню","Долго стоял в очереди",
+    "Подносы грязные","В целом приемлемо","Порции стали меньше","Вежливый персонал",
+    "Цены выросли","Чисто и аккуратно","",""
+  ];
+  const now = Date.now();
+  const seeded = [];
+  const used = new Set();
+  for(let i=0;i<38;i++){
+    const cat = cats[Math.floor(Math.random()*cats.length)];
+    let sub = "";
+    if(cat==="food") sub = foodSubs[Math.floor(Math.random()*foodSubs.length)];
+    else if(cat==="clean") sub = cleanSubs[Math.floor(Math.random()*cleanSubs.length)];
+    else if(cat==="service") sub = serviceSubs[Math.floor(Math.random()*serviceSubs.length)];
+    else sub = priceSubs[Math.floor(Math.random()*priceSubs.length)];
+    const rating = 1 + Math.floor(Math.random()*5);
+    let code;
+    do { code = String(Math.floor(1000+Math.random()*9000)); } while(used.has(code));
+    used.add(code);
+    const comment = comments[Math.floor(Math.random()*comments.length)];
+    const ts = now - Math.floor(Math.random()*7*24*3600*1000);
+    const flags = {};
+    if(i%7===0) flags.burst = true;
+    if(i%11===0){ flags.suspicious = true; }
+    seeded.push({
+      id:"seed"+i, hash: fingerprint(code + SALT), category:cat, sub:sub, rating:rating,
+      comment: comment, ts:ts, channel:"check", flags:flags
+    });
+  }
+  votes = seeded;
+  saveVotes();
+  renderAdmin();
+}
+
+function approve(id){
+  const v = votes.find(x=>x.id===id); if(!v) return;
+  v.flags = {};
+  saveVotes(); renderAdmin();
+}
+function del(id){
+  votes = votes.filter(x=>x.id!==id);
+  saveVotes(); renderAdmin();
+}
+function clearAll(){
+  if(confirm("Удалить все отзывы (демо и реальные)?")){
+    votes = []; saveVotes(); renderAdmin();
+  }
+}
+
+/* ---------- инициализация ---------- */
+updateSubs();
+/* явно вешаем обработчики на window — надёжнее для inline onclick на мобильных */
+window.setRating = setRating;
+window.switchTab = switchTab;
+window.submitFeedback = submitFeedback;
+window.simulateQr = simulateQr;
+window.updateSubs = updateSubs;
+window.seedDemo = seedDemo;
+window.clearAll = clearAll;
+window.approve = approve;
+window.del = del;
+/* deep-link: #admin → дашборд с демо-данными (для скриншотов и демонстрации) */
+if (location.hash === "#admin") {
+  if (votes.length === 0) { seedDemo(); }
+  switchTab("admin");
+}
+</script>
+</body>
+</html>
